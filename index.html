@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Executive Diagnostic</title>
+    <link rel="stylesheet" href="./assets/styles.css">
+  </head>
+  <body>
+    <div class="page-shell">
+      <nav class="site-nav panel">
+        <a class="nav-link is-active" href="./index.html">1. Diagnostic</a>
+        <a class="nav-link" href="./patterns.html">2. Patterns</a>
+        <a class="nav-link" href="./coach-board.html">3. Coach Board</a>
+        <a class="nav-link" href="./search-compare.html">4. Search + Compare</a>
+      </nav>
+
+      <header class="hero panel">
+        <div class="hero-copy">
+          <p class="eyebrow">Step 1 of 4</p>
+          <h1>Build the executive coaching brief</h1>
+          <p class="hero-text">
+            Start by defining the club situation, the kind of coach leadership wants, and the level of risk the executive
+            group is comfortable taking. The rest of the project will interpret the dataset through that brief.
+          </p>
+          <div class="hero-actions">
+            <a class="primary-button" href="#diagnosticForm">Start diagnostic</a>
+            <a class="secondary-button" href="./patterns.html">Go to patterns</a>
+          </div>
+        </div>
+        <div class="hero-note">
+          <p class="hero-note-label">Why this project exists</p>
+          <p class="hero-note-body">
+            The research question behind this project is how digital analytics can improve coaching decisions in professional
+            soccer organizations. Player decisions are already data-heavy. Coaching decisions still tend to rely much more on
+            reputation, instinct, and connections.
+          </p>
+          <div class="meta-stack">
+            <div class="meta-row"><span>Executive problem</span><strong>Hiring and firing are still subjective</strong></div>
+            <div class="meta-row"><span>Dataset window</span><strong>USL 2022 to present</strong></div>
+            <div class="meta-row"><span>Desired outcome</span><strong>Evidence-based coaching decisions</strong></div>
+          </div>
+        </div>
+      </header>
+
+      <section class="journey-grid">
+        <article class="panel journey-card">
+          <p class="eyebrow">Step 1</p>
+          <h2>Diagnose the need</h2>
+          <p>Capture the executive situation, decision type, risk tolerance, and the qualities leadership wants out of a coach.</p>
+        </article>
+        <article class="panel journey-card">
+          <p class="eyebrow">Step 2</p>
+          <h2>Explain the patterns</h2>
+          <p>Translate that brief into measurable patterns from the dataset so the logic behind the recommendation is visible.</p>
+        </article>
+        <article class="panel journey-card">
+          <p class="eyebrow">Step 3</p>
+          <h2>Rank the coach board</h2>
+          <p>Show the coaches whose histories and context best fit the brief, while still surfacing retention and transition pressure.</p>
+        </article>
+        <article class="panel journey-card">
+          <p class="eyebrow">Step 4</p>
+          <h2>Search and compare</h2>
+          <p>Use a natural-language prompt or a side-by-side report to pressure-test finalists before presenting the decision.</p>
+        </article>
+      </section>
+
+      <section class="panel diagnostic-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Executive intake</p>
+            <h2>Save the brief that drives the rest of the experience</h2>
+          </div>
+          <p class="panel-caption">This page should feel like the intake before a board conversation. The later pages will reuse what you define here.</p>
+        </div>
+        <form id="diagnosticForm" class="diagnostic-grid">
+          <label class="compare-control">
+            <span>Primary decision</span>
+            <select id="diagDecisionType">
+              <option value="">Select the decision</option>
+              <option value="retain_current">Retention review for a current coach</option>
+              <option value="replace_and_hire">Replace the current coach and hire the next one</option>
+              <option value="build_shortlist">Build a shortlist before a decision is made</option>
+            </select>
+          </label>
+          <label class="compare-control">
+            <span>Coach archetype</span>
+            <select id="diagArchetype">
+              <option value="">Select archetype</option>
+              <option value="win_now">Win-now coach</option>
+              <option value="stable_operator">Stable operator</option>
+              <option value="turnaround_builder">Turnaround builder</option>
+              <option value="developer">Development-focused coach</option>
+            </select>
+          </label>
+          <label class="compare-control">
+            <span>Time horizon</span>
+            <select id="diagTimeframe">
+              <option value="">Select time horizon</option>
+              <option value="immediate">Immediate impact</option>
+              <option value="1-2 seasons">1-2 seasons</option>
+              <option value="long-term">Long-term build</option>
+            </select>
+          </label>
+          <label class="compare-control">
+            <span>Risk tolerance</span>
+            <select id="diagRisk">
+              <option value="">Select risk tolerance</option>
+              <option value="low">Low risk</option>
+              <option value="moderate">Moderate risk</option>
+              <option value="high">High risk</option>
+            </select>
+          </label>
+          <label class="finder-prompt diagnostic-wide">
+            <span>What situation are we solving?</span>
+            <textarea id="diagSituation" rows="4" placeholder="Example: We need a coach who can stabilize the club after a mid-season change without sacrificing long-term culture and player development."></textarea>
+          </label>
+          <fieldset class="priority-fieldset diagnostic-wide">
+            <legend class="filter-label">What does leadership want out of the coach?</legend>
+            <div class="priority-grid">
+              <label class="priority-option"><input type="checkbox" name="priority" value="usl_experience"> USL experience</label>
+              <label class="priority-option"><input type="checkbox" name="priority" value="stability"> Stability</label>
+              <label class="priority-option"><input type="checkbox" name="priority" value="playoff_history"> Playoff history</label>
+              <label class="priority-option"><input type="checkbox" name="priority" value="turnaround"> Turnaround ability</label>
+              <label class="priority-option"><input type="checkbox" name="priority" value="development"> Player development</label>
+              <label class="priority-option"><input type="checkbox" name="priority" value="off_field"> Off-field leadership</label>
+              <label class="priority-option"><input type="checkbox" name="priority" value="low_risk"> Low-risk profile</label>
+            </div>
+          </fieldset>
+          <div class="diagnostic-actions diagnostic-wide">
+            <button class="primary-button" type="submit">Save diagnostic brief</button>
+            <a class="secondary-button" href="./patterns.html">Continue to patterns</a>
+            <a class="secondary-button" href="./coach-board.html">Go straight to coach board</a>
+          </div>
+        </form>
+        <div id="diagnosticSummary" class="brief-summary"></div>
+      </section>
+
+      <section class="page-link-grid">
+        <a class="panel page-link-card" href="./patterns.html">
+          <p class="eyebrow">Page 2</p>
+          <h2>Patterns</h2>
+          <p>See what the data says matters for the active brief and how those signals show up across the visible coach pool.</p>
+        </a>
+        <a class="panel page-link-card" href="./coach-board.html">
+          <p class="eyebrow">Page 3</p>
+          <h2>Coach Board</h2>
+          <p>Move from explanation to action with a ranked board, coach cards, a dossier, and an executive decision table.</p>
+        </a>
+        <a class="panel page-link-card" href="./search-compare.html">
+          <p class="eyebrow">Page 4</p>
+          <h2>Search + Compare</h2>
+          <p>Search with natural language, then generate a side-by-side report to explain who looks better and why.</p>
+        </a>
+      </section>
+    </div>
+    <script src="./assets/diagnostic.js"></script>
+  </body>
+</html>
