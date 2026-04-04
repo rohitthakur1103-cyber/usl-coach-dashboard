@@ -14,6 +14,8 @@ import openpyxl
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SOURCE = Path("/Users/rohitthakur/Downloads/USL 2022-Present Coaches + Insights.xlsx")
 DEFAULT_OUTPUT = ROOT / "data" / "coach_insights.js"
+DEFAULT_DETAILS_OUTPUT = ROOT / "data" / "coach_details.json"
+DEFAULT_CANONICAL_OUTPUT = ROOT / "data" / "coach_dataset.json"
 
 SHEET_SPECS = {
     "SUPER LEAGUE": {
@@ -405,6 +407,15 @@ def extract_text_signals(*parts: str | None) -> dict[str, Any]:
     }
 
 
+def derive_trend_hint(*parts: str | None) -> str:
+    lowered = " ".join(part for part in parts if part).lower()
+    if re.search(r"winless|fired|relieved|part ways|underperform|poor|let go", lowered):
+        return "negative"
+    if re.search(r"best season|first playoff|title|shield|coach of the year|record-setting|turnaround", lowered):
+        return "positive"
+    return "mixed"
+
+
 def build_record(
     league: str,
     team: str,
@@ -500,7 +511,7 @@ def build_record(
     text_signals = extract_text_signals(experience_summary, notes_on_stint, references, seasons, coach_name, team)
 
     record = {
-        "id": slugify(f"{league}-{team}-{coach_name}"),
+        "id": slugify(f"{league}-{team}-{coach_name}-{row_number}"),
         "league": league,
         "team": team,
         "coachName": coach_name.strip(),
@@ -517,6 +528,7 @@ def build_record(
         "losses": losses,
         "totalMatches": total_matches,
         "winPct": round(win_pct, 3) if win_pct is not None else None,
+        "trendHint": derive_trend_hint(experience_summary, notes_on_stint, references),
         "experienceSummary": experience_summary,
         "notesOnStint": notes_on_stint,
         "references": references,
@@ -642,16 +654,63 @@ def build_dataset(source_path: Path) -> dict[str, Any]:
     }
 
 
+def split_dataset(dataset: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    detail_map: dict[str, Any] = {}
+    lightweight_records: list[dict[str, Any]] = []
+
+    for record in dataset["records"]:
+        detail_map[record["id"]] = {
+            "experienceSummary": record.get("experienceSummary"),
+            "notesOnStint": record.get("notesOnStint"),
+            "references": record.get("references"),
+        }
+
+        lightweight = dict(record)
+        lightweight.pop("experienceSummary", None)
+        lightweight.pop("notesOnStint", None)
+        lightweight.pop("references", None)
+        lightweight_records.append(lightweight)
+
+    return (
+        {
+            "meta": dataset["meta"],
+            "summary": dataset["summary"],
+            "records": lightweight_records,
+        },
+        detail_map,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build a browser-ready JS dataset from the USL coach workbook.")
     parser.add_argument("--input", type=Path, default=DEFAULT_SOURCE, help="Path to the source workbook.")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Path to the JS output file.")
+    parser.add_argument(
+        "--details-output",
+        type=Path,
+        default=DEFAULT_DETAILS_OUTPUT,
+        help="Path to the JSON output file for long-form coach details.",
+    )
+    parser.add_argument(
+        "--canonical-output",
+        type=Path,
+        default=DEFAULT_CANONICAL_OUTPUT,
+        help="Path to the JSON output file for the full backend-ready dataset.",
+    )
     args = parser.parse_args()
 
-    dataset = build_dataset(args.input)
-    payload = "window.COACH_DASHBOARD_DATA = " + json.dumps(dataset, indent=2, ensure_ascii=True) + ";\n"
+    canonical_dataset = build_dataset(args.input)
+    frontend_dataset, detail_map = split_dataset(canonical_dataset)
+    payload = "window.COACH_DASHBOARD_DATA=" + json.dumps(frontend_dataset, ensure_ascii=True, separators=(",", ":")) + ";\n"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(payload, encoding="utf-8")
+    args.details_output.parent.mkdir(parents=True, exist_ok=True)
+    args.details_output.write_text(json.dumps(detail_map, ensure_ascii=True, separators=(",", ":")), encoding="utf-8")
+    args.canonical_output.parent.mkdir(parents=True, exist_ok=True)
+    args.canonical_output.write_text(
+        json.dumps(canonical_dataset, ensure_ascii=True, separators=(",", ":")),
+        encoding="utf-8",
+    )
 
 
 if __name__ == "__main__":

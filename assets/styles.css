@@ -56,6 +56,17 @@ body::before {
   margin: 24px auto 40px;
 }
 
+.overview-grid,
+.page-link-grid,
+.journey-grid,
+.brief-grid,
+.analysis-grid,
+.detail-grid,
+.decision-tools {
+  content-visibility: auto;
+  contain-intrinsic-size: 640px;
+}
+
 .site-nav {
   display: flex;
   flex-wrap: wrap;
@@ -739,6 +750,34 @@ input[type="range"] {
   color: var(--ink-soft);
 }
 
+.service-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+}
+
+.service-status,
+.service-note {
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
+
+.service-status {
+  font-size: 0.95rem;
+}
+
+.status-link {
+  color: var(--accent-deep);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.status-link:hover {
+  text-decoration: underline;
+}
+
 .compare-section {
   padding: 22px;
 }
@@ -1111,6 +1150,46 @@ th {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  body::before {
+    display: none;
+  }
+
+  .panel {
+    backdrop-filter: none;
+    box-shadow: 0 10px 24px rgba(31, 43, 60, 0.08);
+    animation: none;
+  }
+
+  .hero-note,
+  .dossier-score {
+    background: linear-gradient(160deg, rgba(19, 32, 51, 0.96), rgba(28, 46, 73, 0.92));
+  }
+
+  .coach-card:hover,
+  .toggle-button:hover,
+  .chip:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

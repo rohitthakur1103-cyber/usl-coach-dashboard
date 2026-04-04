@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 .DS_Store
 .env
+node_modules/
+service/data/
+.wrangler/
+cloudflare/.wrangler-home/

@@ -1,0 +1,14 @@
+name = "coach-decision-edge-api"
+main = "src/index.js"
+compatibility_date = "2026-04-03"
+workers_dev = true
+
+[[d1_databases]]
+binding = "COACH_DB"
+database_name = "coach-decision-mvp"
+database_id = "57a12c90-4bdc-4665-9417-22a98abc9de6"
+preview_database_id = "57a12c90-4bdc-4665-9417-22a98abc9de6"
+migrations_dir = "migrations"
+
+[vars]
+APP_NAME = "Coach Decision Edge API"

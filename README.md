@@ -2,6 +2,12 @@
 
 This project turns the `USL 2022-Present Coaches + Insights.xlsx` workbook into a multi-page executive decision dashboard for coaching retention, transition, hiring, and comparison decisions. The focus is front-office decision support, not match-day coaching analysis.
 
+The repo now has two layers:
+
+- the current static dashboard deployed with GitHub Pages
+- a local Python service foundation for development
+- a Cloudflare Worker and D1 scaffold for a free-first MVP
+
 ## Project structure
 
 - `index.html`: diagnostic entry page
@@ -13,7 +19,11 @@ This project turns the `USL 2022-Present Coaches + Insights.xlsx` workbook into 
 - `assets/styles.css`: presentation layer
 - `scripts/build_dataset.py`: workbook-to-browser dataset builder
 - `data/coach_insights.js`: generated data payload loaded directly by the dashboard
+- `data/coach_dataset.json`: full backend-ready dataset for service bootstrap
 - `.github/workflows/deploy-pages.yml`: GitHub Pages deployment workflow
+- `service/`: backend service scaffold with SQLite, API routes, and recommendation logic
+- `cloudflare/`: free-first MVP scaffold using Workers and D1
+- `FREE_FIRST_MVP.md`: boundary for what stays free now vs what gets postponed
 
 ## Local workflow
 
@@ -41,9 +51,57 @@ Then open:
 http://127.0.0.1:8010/index.html
 ```
 
+## Service foundation
+
+The service layer is the first step toward a real platform. It introduces:
+
+- a canonical multi-sport relational schema
+- a bootstrapped SQLite development database
+- reusable search and comparison logic
+- JSON API endpoints for the future web app and iOS app
+
+Build the service database:
+
+```bash
+python3 service/bootstrap.py
+```
+
+Run the local API:
+
+```bash
+python3 service/server.py
+```
+
+Core endpoints:
+
+- `GET /api/health`
+- `GET /api/sports`
+- `GET /api/leagues`
+- `GET /api/coaches`
+- `GET /api/coaches/<stint_id>`
+- `POST /api/recommendations/search`
+- `POST /api/recommendations/compare`
+
+## Free-first MVP path
+
+The product split is now:
+
+- `GitHub Pages`: public demo and presentation layer
+- `Cloudflare Worker + D1`: free MVP service for persistence and recommendation APIs
+- `Local Python service`: development scaffold that mirrors the product logic locally
+
+Cloudflare files live in `cloudflare/`.
+
+Start here for the free-hosted path:
+
+```text
+cloudflare/README.md
+FREE_FIRST_MVP.md
+```
+
 ## Publish with GitHub Pages
 
-This repo is set up to deploy automatically to GitHub Pages whenever you push to `main`.
+This repo is set up to deploy from the `main` branch root on GitHub Pages.
 
 ### One-time setup
 
@@ -51,7 +109,8 @@ This repo is set up to deploy automatically to GitHub Pages whenever you push to
 2. Add that repository as the remote for this project.
 3. Push `main` to GitHub.
 4. In GitHub, go to `Settings -> Pages`.
-5. Under `Build and deployment`, set `Source` to `GitHub Actions`.
+5. Under `Build and deployment`, set `Source` to `Deploy from a branch`.
+6. Select `main` and `/(root)`.
 
 After that, every push to `main` will publish the site.
 
@@ -109,4 +168,6 @@ git push
 
 - The dashboard currently stores the executive brief in browser `localStorage`, so saved briefs are browser-specific.
 - The generated file `data/coach_insights.js` should stay committed so the deployed site works without rebuilding on GitHub.
+- The generated file `data/coach_dataset.json` is for the backend service and should stay committed while the service is in early development.
+- The long-term product path should stay free-first until the MVP proves repeated executive use.
 - Legacy routes `retention.html`, `hiring.html`, and `tools.html` redirect to the new pages so old links do not break.

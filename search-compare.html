@@ -89,6 +89,10 @@
             <div class="finder-actions"><button id="useBriefButton" class="secondary-button" type="button">Use saved brief</button><button id="runFinderButton" class="primary-button" type="button">Find coaches</button><button id="resetFinderButton" class="secondary-button" type="button">Clear</button></div>
           </div>
           <div id="finderSummary" class="finder-summary"></div>
+          <div class="service-actions">
+            <button id="saveFinderReportButton" class="secondary-button" type="button">Save search report</button>
+            <div id="finderSyncStatus" class="service-status"></div>
+          </div>
         </section>
 
         <section class="compare-section panel" id="compareSection">
@@ -98,6 +102,10 @@
             <label class="compare-control"><span>Coach B</span><select id="compareCoachB"></select></label>
           </div>
           <div id="compareReport" class="compare-report"></div>
+          <div class="service-actions">
+            <button id="saveCompareReportButton" class="secondary-button" type="button">Save compare report</button>
+            <div id="compareSyncStatus" class="service-status"></div>
+          </div>
         </section>
       </section>
 
@@ -122,7 +130,9 @@
       </section>
     </div>
     <script>window.PAGE_MODE = "finder";</script>
-    <script src="./data/coach_insights.js"></script>
-    <script src="./assets/app.js"></script>
+    <script defer src="./assets/config.js"></script>
+    <script defer src="./assets/api.js"></script>
+    <script defer src="./data/coach_insights.js"></script>
+    <script defer src="./assets/app.js"></script>
   </body>
 </html>

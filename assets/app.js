@@ -1,4 +1,5 @@
 const dashboardData = window.COACH_DASHBOARD_DATA || { meta: {}, summary: {}, records: [] };
+const serviceApi = window.CoachServiceApi || null;
 
 const LEAGUE_COLORS = {
   CHAMPIONSHIP: "#1c2e49",
@@ -41,6 +42,15 @@ const state = {
   compareA: null,
   compareB: null,
   diagnostic: null,
+  detailMap: null,
+  detailPromise: null,
+  finderRemoteResults: null,
+  finderLoading: false,
+  finderStatus: "",
+  compareLoadingKey: "",
+  compareResultKey: "",
+  compareResult: null,
+  compareStatus: "",
 };
 
 document.addEventListener("DOMContentLoaded", initDashboard);
@@ -50,7 +60,9 @@ function initDashboard() {
   state.diagnostic = loadDiagnosticProfile();
   bindControls();
   populateMeta();
+  syncBriefLinks();
   render();
+  void initializeServiceState();
 }
 
 function bindControls() {
@@ -148,10 +160,7 @@ function bindControls() {
   const runFinderButton = document.getElementById("runFinderButton");
   if (runFinderButton) {
     runFinderButton.addEventListener("click", () => {
-      const prompt = document.getElementById("finderPrompt");
-      state.finderPrompt = prompt ? prompt.value.trim() : "";
-      state.mode = "finder";
-      render();
+      void runFinderSearch();
     });
   }
 
@@ -161,6 +170,8 @@ function bindControls() {
       const prompt = document.getElementById("finderPrompt");
       if (prompt) prompt.value = "";
       state.finderPrompt = "";
+      state.finderRemoteResults = null;
+      state.finderStatus = "";
       render();
     });
   }
@@ -172,6 +183,7 @@ function bindControls() {
       const input = document.getElementById("finderPrompt");
       if (input) input.value = prompt;
       state.finderPrompt = prompt;
+      state.finderRemoteResults = null;
       state.mode = "finder";
       render();
     });
@@ -181,6 +193,8 @@ function bindControls() {
   if (compareCoachA) {
     compareCoachA.addEventListener("change", (event) => {
       state.compareA = event.target.value;
+      state.compareResult = null;
+      state.compareResultKey = "";
       render();
     });
   }
@@ -189,7 +203,23 @@ function bindControls() {
   if (compareCoachB) {
     compareCoachB.addEventListener("change", (event) => {
       state.compareB = event.target.value;
+      state.compareResult = null;
+      state.compareResultKey = "";
       render();
+    });
+  }
+
+  const saveFinderReportButton = document.getElementById("saveFinderReportButton");
+  if (saveFinderReportButton) {
+    saveFinderReportButton.addEventListener("click", () => {
+      void saveFinderReport();
+    });
+  }
+
+  const saveCompareReportButton = document.getElementById("saveCompareReportButton");
+  if (saveCompareReportButton) {
+    saveCompareReportButton.addEventListener("click", () => {
+      void saveCompareReport();
     });
   }
 }
@@ -197,11 +227,15 @@ function bindControls() {
 function render() {
   syncControls();
   const filtered = getFilteredRecords();
-  const successPatterns = buildPatternSummary(filtered);
+  const localPatternSummary = buildPatternSummary(filtered);
   const scored = filtered
-    .map((record) => scoreRecord(record, successPatterns))
+    .map((record) => scoreRecord(record, localPatternSummary))
     .sort((left, right) => right.executiveScore - left.executiveScore || (right.winPct || 0) - (left.winPct || 0));
-  const ranked = state.mode === "finder" && state.finderPrompt ? rankByPrompt(scored, state.finderPrompt) : scored;
+  const ranked = getRankedRecords(scored);
+  const successPatterns =
+    state.mode === "finder" && state.finderPrompt && state.finderRemoteResults !== null
+      ? buildPatternSummary(ranked)
+      : localPatternSummary;
   const selected = syncSelectedRecord(ranked);
 
   renderFilterChips();
@@ -215,6 +249,134 @@ function render() {
   renderComparePanel(ranked);
   renderBriefSummary();
   renderDiagnosticPanels(ranked, successPatterns);
+}
+
+async function initializeServiceState() {
+  if (!serviceApi || !serviceApi.isConfigured()) {
+    setServiceStatus("finderSyncStatus", "Set the Cloudflare Worker URL in assets/config.js to enable saved reports.");
+    setServiceStatus("compareSyncStatus", "Set the Cloudflare Worker URL in assets/config.js to enable saved reports.");
+    return;
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const briefId = params.get("brief");
+  const reportId = params.get("report");
+
+  if (briefId) {
+    await hydrateBriefFromService(briefId);
+  }
+
+  if (reportId) {
+    await hydrateReportFromService(reportId);
+  }
+
+  syncBriefLinks();
+  render();
+}
+
+async function hydrateBriefFromService(briefId) {
+  try {
+    const brief = await serviceApi.fetchBrief(briefId);
+    if (!brief) return;
+    state.diagnostic = {
+      ...emptyDiagnosticProfile(),
+      ...state.diagnostic,
+      ...brief,
+    };
+    persistDiagnosticProfile(state.diagnostic);
+  } catch (error) {
+    setServiceStatus("finderSyncStatus", `Could not load the saved brief. ${error.message}`);
+    setServiceStatus("compareSyncStatus", `Could not load the saved brief. ${error.message}`);
+  }
+}
+
+async function hydrateReportFromService(reportId) {
+  try {
+    const report = await serviceApi.fetchReport(reportId);
+    if (!report) return;
+
+    if (report.brief) {
+      state.diagnostic = {
+        ...emptyDiagnosticProfile(),
+        ...state.diagnostic,
+        ...report.brief,
+      };
+      persistDiagnosticProfile(state.diagnostic);
+    }
+
+    if (report.reportType === "finder") {
+      state.mode = "finder";
+      state.finderPrompt = report.payload.prompt || "";
+      state.finderRemoteResults = Array.isArray(report.payload.records)
+        ? report.payload.records.map(serviceApi.normalizeCoachRecord)
+        : null;
+      setServiceStatus("finderSyncStatus", `Loaded saved search report "${report.title || "Untitled report"}".`);
+    }
+
+    if (report.reportType === "compare") {
+      state.mode = "compare";
+      state.compareA = report.payload.coach_a_id || null;
+      state.compareB = report.payload.coach_b_id || null;
+      state.compareResult = report.payload.result || null;
+      state.compareResultKey = buildCompareRequestKey(state.compareA, state.compareB);
+      setServiceStatus("compareSyncStatus", `Loaded saved compare report "${report.title || "Untitled report"}".`);
+    }
+  } catch (error) {
+    setServiceStatus("finderSyncStatus", `Could not load the saved report. ${error.message}`);
+    setServiceStatus("compareSyncStatus", `Could not load the saved report. ${error.message}`);
+  }
+}
+
+function getRankedRecords(scored) {
+  if (state.mode === "finder" && state.finderPrompt) {
+    if (state.finderRemoteResults !== null) {
+      return mergeFinderResults(scored, state.finderRemoteResults);
+    }
+    return rankByPrompt(scored, state.finderPrompt);
+  }
+  return scored;
+}
+
+function mergeFinderResults(localRecords, remoteRecords) {
+  const localById = new Map(localRecords.map((record) => [record.id, record]));
+  return remoteRecords.map((remoteRecord) => {
+    const localRecord = localById.get(remoteRecord.id);
+    if (!localRecord) {
+      const trend = deriveTrendSignal(remoteRecord);
+      const serviceScore = Number.isFinite(remoteRecord.serviceScore) ? remoteRecord.serviceScore : remoteRecord.executiveScore;
+      return {
+        ...remoteRecord,
+        executiveScore: round(serviceScore || 0, 1),
+        diagnosticFit: round(remoteRecord.briefFit || 0, 1),
+        patternFit: 0,
+        experienceStrength: 0,
+        trendLabel: trend.label,
+        trendValue: trend.value,
+        tenureLabel: remoteRecord.executive && remoteRecord.executive.tenureMonths ? `${Math.round(remoteRecord.executive.tenureMonths)} mo` : "Unknown",
+        decision: serviceScore >= 66 ? "Prompt match" : serviceScore >= 54 ? "Possible fit" : "Context only",
+      };
+    }
+
+    const serviceScore = Number.isFinite(remoteRecord.serviceScore) ? remoteRecord.serviceScore : localRecord.executiveScore;
+    const briefFit = Number.isFinite(remoteRecord.briefFit) ? remoteRecord.briefFit : localRecord.diagnosticFit;
+
+    return {
+      ...localRecord,
+      ...remoteRecord,
+      executiveScore: round(serviceScore, 1),
+      diagnosticFit: round(briefFit, 1),
+      decision: serviceScore >= 66 ? "Prompt match" : serviceScore >= 54 ? "Possible fit" : "Context only",
+    };
+  });
+}
+
+function getCurrentVisibleRecords() {
+  const filtered = getFilteredRecords();
+  const patternSummary = buildPatternSummary(filtered);
+  const scored = filtered
+    .map((record) => scoreRecord(record, patternSummary))
+    .sort((left, right) => right.executiveScore - left.executiveScore || (right.winPct || 0) - (left.winPct || 0));
+  return getRankedRecords(scored);
 }
 
 function syncControls() {
@@ -406,7 +568,15 @@ function scoreRecord(record, patternSummary) {
 }
 
 function deriveTrendSignal(record) {
-  const notes = `${record.notesOnStint || ""} ${record.experienceSummary || ""}`.toLowerCase();
+  if (record.trendHint === "negative") {
+    return { label: "Negative pressure", value: -1 };
+  }
+  if (record.trendHint === "positive") {
+    return { label: "Positive trajectory", value: 1 };
+  }
+
+  const detail = getRecordDetail(record);
+  const notes = `${detail.notesOnStint || ""} ${detail.experienceSummary || ""}`.toLowerCase();
   if (/winless|fired|relieved|part ways|underperform|poor|let go/.test(notes)) {
     return { label: "Negative pressure", value: -1 };
   }
@@ -769,6 +939,11 @@ function renderDossier(record, records, patternSummary) {
     return;
   }
 
+  const detail = getRecordDetail(record);
+  if (!state.detailMap) {
+    loadDetailMap();
+  }
+
   const profile = buildCoachProfile(record, records, patternSummary);
   panel.innerHTML = `
     <div class="dossier-head">
@@ -811,17 +986,27 @@ function renderDossier(record, records, patternSummary) {
       <p class="dossier-text">${escapeHtml(profile.story)}</p>
     </div>
 
-    ${record.experienceSummary ? `
+    ${detail.experienceSummary ? `
       <div class="detail-section">
         <p class="detail-label">Aggregated coaching history</p>
-        <p class="dossier-text">${escapeHtml(record.experienceSummary)}</p>
+        <p class="dossier-text">${escapeHtml(detail.experienceSummary)}</p>
+      </div>
+    ` : !state.detailMap ? `
+      <div class="detail-section">
+        <p class="detail-label">Aggregated coaching history</p>
+        <p class="dossier-text">Loading full coaching history...</p>
       </div>
     ` : ""}
 
-    ${record.notesOnStint ? `
+    ${detail.notesOnStint ? `
       <div class="detail-section">
         <p class="detail-label">Club context and stint notes</p>
-        <p class="dossier-text">${escapeHtml(record.notesOnStint)}</p>
+        <p class="dossier-text">${escapeHtml(detail.notesOnStint)}</p>
+      </div>
+    ` : !state.detailMap ? `
+      <div class="detail-section">
+        <p class="detail-label">Club context and stint notes</p>
+        <p class="dossier-text">Loading full club context...</p>
       </div>
     ` : ""}
   `;
@@ -874,6 +1059,10 @@ function buildCoachProfile(record, records, patternSummary) {
 function renderFinderSummary(records) {
   const container = document.getElementById("finderSummary");
   if (!container) return;
+  if (state.finderLoading) {
+    container.innerHTML = `<p>Running the Cloudflare search against the saved brief and the current prompt.</p>`;
+    return;
+  }
   if (!state.finderPrompt) {
     if (state.diagnostic && hasDiagnosticContent(state.diagnostic)) {
       container.innerHTML = `<p>No prompt applied yet. Use the saved executive brief to seed the search, or write a custom prompt for a narrower situation.</p>`;
@@ -929,7 +1118,16 @@ function renderComparePanel(records) {
     return;
   }
 
-  const comparison = compareCoaches(coachA, coachB);
+  const comparisonKey = buildCompareRequestKey(coachA.id, coachB.id);
+  if (serviceApi && serviceApi.isConfigured()) {
+    void requestCompareResult(coachA, coachB, comparisonKey);
+  }
+
+  const comparison =
+    state.compareResultKey === comparisonKey && state.compareResult
+      ? normalizeComparisonResult(state.compareResult, coachA, coachB)
+      : compareCoaches(coachA, coachB);
+
   report.innerHTML = `
     <div class="compare-winner">
       <p class="detail-label">Executive call</p>
@@ -946,6 +1144,7 @@ function renderComparePanel(records) {
         <p>${escapeHtml(comparison.bCase)}</p>
       </div>
     </div>
+    ${state.compareLoadingKey === comparisonKey ? `<p class="service-note">Refreshing this comparison from the Cloudflare service.</p>` : ""}
   `;
 }
 
@@ -961,6 +1160,155 @@ function compareCoaches(coachA, coachB) {
     aCase: `${coachA.coachName} brings ${percentage(coachA.winPct)} win rate, ${coachA.tenureLabel} tenure, ${Math.round(coachA.patternFit)}% pattern fit, ${Math.round(coachA.diagnosticFit)}% brief fit, and a ${coachA.trendLabel.toLowerCase()} signal. ${coachA === winnerRecord ? `Edge: ${winnerReasons.join(", ")}.` : `Gap: ${winnerReasons.join(", ")} favor ${winnerRecord.coachName}.`}`,
     bCase: `${coachB.coachName} brings ${percentage(coachB.winPct)} win rate, ${coachB.tenureLabel} tenure, ${Math.round(coachB.patternFit)}% pattern fit, ${Math.round(coachB.diagnosticFit)}% brief fit, and a ${coachB.trendLabel.toLowerCase()} signal. ${coachB === winnerRecord ? `Edge: ${winnerReasons.join(", ")}.` : `Gap: ${winnerReasons.join(", ")} favor ${winnerRecord.coachName}.`}`,
   };
+}
+
+async function runFinderSearch() {
+  const prompt = document.getElementById("finderPrompt");
+  state.finderPrompt = prompt ? prompt.value.trim() : "";
+  state.mode = "finder";
+  state.finderRemoteResults = null;
+
+  if (!state.finderPrompt || !serviceApi || !serviceApi.isConfigured()) {
+    render();
+    if (state.finderPrompt && (!serviceApi || !serviceApi.isConfigured())) {
+      setServiceStatus("finderSyncStatus", "Running on the local demo data. Add the Cloudflare Worker URL to use the backend search.");
+    }
+    return;
+  }
+
+  state.finderLoading = true;
+  setServiceStatus("finderSyncStatus", "Saving a live search result is enabled once this search finishes.");
+  render();
+
+  try {
+    const league = state.selectedLeagues.size === 1 ? [...state.selectedLeagues][0] : "";
+    const currentOnly = state.selectedStatuses.size === 1 && state.selectedStatuses.has("current");
+    const results = await serviceApi.searchRecommendations({
+      prompt: state.finderPrompt,
+      query: state.search,
+      league,
+      currentOnly,
+      limit: 25,
+      brief: state.diagnostic,
+    });
+    state.finderRemoteResults = results;
+    setServiceStatus("finderSyncStatus", "Cloudflare search results loaded. You can save this shortlist as a shareable report.");
+  } catch (error) {
+    state.finderRemoteResults = null;
+    setServiceStatus("finderSyncStatus", `Cloudflare search failed, so the page fell back to the local ranking. ${error.message}`);
+  } finally {
+    state.finderLoading = false;
+    render();
+  }
+}
+
+function buildCompareRequestKey(coachAId, coachBId) {
+  return [coachAId || "", coachBId || "", (state.diagnostic || {}).remoteBriefId || ""].join("::");
+}
+
+async function requestCompareResult(coachA, coachB, comparisonKey) {
+  if (!coachA || !coachB) return;
+  if (state.compareResultKey === comparisonKey || state.compareLoadingKey === comparisonKey) return;
+
+  state.compareLoadingKey = comparisonKey;
+  setServiceStatus("compareSyncStatus", "Refreshing the compare report from the Cloudflare service.");
+
+  try {
+    const result = await serviceApi.compareCoachOptions({
+      coachAId: coachA.id,
+      coachBId: coachB.id,
+      brief: state.diagnostic,
+    });
+    state.compareResult = result;
+    state.compareResultKey = comparisonKey;
+    setServiceStatus("compareSyncStatus", "Cloudflare compare report loaded. You can save this report now.");
+  } catch (error) {
+    state.compareResult = null;
+    state.compareResultKey = "";
+    setServiceStatus("compareSyncStatus", `Cloudflare compare failed, so the page kept the local comparison. ${error.message}`);
+  } finally {
+    state.compareLoadingKey = "";
+    render();
+  }
+}
+
+function normalizeComparisonResult(result, coachA, coachB) {
+  if (!result) return compareCoaches(coachA, coachB);
+  if (!result.winner_name) return result;
+
+  const coachAScore = result.coach_a && Number.isFinite(result.coach_a.score) ? result.coach_a.score : coachA.executiveScore;
+  const coachBScore = result.coach_b && Number.isFinite(result.coach_b.score) ? result.coach_b.score : coachB.executiveScore;
+
+  return {
+    winner: `${result.winner_name} has the stronger overall executive case`,
+    summary: result.summary || `${result.winner_name} edges the comparison on the current service model.`,
+    aCase: `${coachA.coachName} carries a service score of ${round(coachAScore, 1)}, ${percentage(coachA.winPct)} win rate, ${coachA.tenureLabel} tenure, and ${Math.round(coachA.patternFit)}% local pattern fit.`,
+    bCase: `${coachB.coachName} carries a service score of ${round(coachBScore, 1)}, ${percentage(coachB.winPct)} win rate, ${coachB.tenureLabel} tenure, and ${Math.round(coachB.patternFit)}% local pattern fit.`,
+  };
+}
+
+async function saveFinderReport() {
+  if (!serviceApi || !serviceApi.isConfigured()) {
+    setServiceStatus("finderSyncStatus", "Add the Cloudflare Worker URL before saving reports.");
+    return;
+  }
+  if (!state.finderPrompt) {
+    setServiceStatus("finderSyncStatus", "Run a finder search first so there is something to save.");
+    return;
+  }
+
+  const records = getCurrentVisibleRecords();
+
+  try {
+    const report = await serviceApi.saveReport({
+      briefPublicId: (state.diagnostic || {}).remoteBriefId || "",
+      reportType: "finder",
+      title: `Coach finder: ${state.finderPrompt.slice(0, 48) || "Saved shortlist"}`,
+      payload: {
+        prompt: state.finderPrompt,
+        records: records.slice(0, 10),
+      },
+    });
+    if (!report) return;
+    setServiceStatus("finderSyncStatus", `Search report saved. <a class="status-link" href="${buildShareableReportUrl(report.publicId)}">Open the saved report</a>`);
+  } catch (error) {
+    setServiceStatus("finderSyncStatus", `Could not save the search report. ${error.message}`);
+  }
+}
+
+async function saveCompareReport() {
+  if (!serviceApi || !serviceApi.isConfigured()) {
+    setServiceStatus("compareSyncStatus", "Add the Cloudflare Worker URL before saving reports.");
+    return;
+  }
+
+  const records = getCurrentVisibleRecords();
+  const coachA = records.find((record) => record.id === state.compareA);
+  const coachB = records.find((record) => record.id === state.compareB);
+
+  if (!coachA || !coachB) {
+    setServiceStatus("compareSyncStatus", "Choose two coaches before saving a compare report.");
+    return;
+  }
+
+  const result = normalizeComparisonResult(state.compareResult, coachA, coachB);
+
+  try {
+    const report = await serviceApi.saveReport({
+      briefPublicId: (state.diagnostic || {}).remoteBriefId || "",
+      reportType: "compare",
+      title: `${coachA.coachName} vs ${coachB.coachName}`,
+      payload: {
+        coach_a_id: coachA.id,
+        coach_b_id: coachB.id,
+        result,
+      },
+    });
+    if (!report) return;
+    setServiceStatus("compareSyncStatus", `Compare report saved. <a class="status-link" href="${buildShareableReportUrl(report.publicId)}">Open the saved report</a>`);
+  } catch (error) {
+    setServiceStatus("compareSyncStatus", `Could not save the compare report. ${error.message}`);
+  }
 }
 
 function renderMetricCard(label, value, copy) {
@@ -990,12 +1338,41 @@ function patternValue(record, key) {
   return false;
 }
 
+function getRecordDetail(record) {
+  if (!record || !state.detailMap) return {};
+  return state.detailMap[record.id] || {};
+}
+
+function loadDetailMap() {
+  if (state.detailPromise) return state.detailPromise;
+  state.detailPromise = fetch("./data/coach_details.json")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`Failed to load coach details: ${response.status}`);
+      }
+      return response.json();
+    })
+    .then((detailMap) => {
+      state.detailMap = detailMap || {};
+      render();
+      return state.detailMap;
+    })
+    .catch(() => {
+      state.detailMap = {};
+      render();
+      return state.detailMap;
+    });
+  return state.detailPromise;
+}
+
 function loadDiagnosticProfile() {
   try {
     const raw = window.localStorage.getItem(DIAGNOSTIC_STORAGE_KEY);
     if (!raw) return emptyDiagnosticProfile();
     const parsed = JSON.parse(raw);
     return {
+      remoteBriefId: parsed.remoteBriefId || null,
+      organizationName: parsed.organizationName || "",
       decisionType: parsed.decisionType || "",
       situation: parsed.situation || "",
       archetype: parsed.archetype || "",
@@ -1162,6 +1539,8 @@ function formatArchetypeLabel(archetype) {
 
 function emptyDiagnosticProfile() {
   return {
+    remoteBriefId: null,
+    organizationName: "",
     decisionType: "",
     situation: "",
     archetype: "",
@@ -1325,6 +1704,62 @@ function normalizeMode(mode) {
   if (mode === "retention") return "patterns";
   if (mode === "hiring") return "board";
   return mode || "patterns";
+}
+
+function persistDiagnosticProfile(profile) {
+  window.localStorage.setItem(DIAGNOSTIC_STORAGE_KEY, JSON.stringify(profile));
+}
+
+function buildPageUrl(page, params = {}) {
+  const url = new URL(page, window.location.href);
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) {
+      url.searchParams.set(key, value);
+    } else {
+      url.searchParams.delete(key);
+    }
+  });
+  return url.toString();
+}
+
+function buildShareableReportUrl(reportId) {
+  return buildPageUrl("./search-compare.html", {
+    brief: (state.diagnostic || {}).remoteBriefId || "",
+    report: reportId,
+  });
+}
+
+function syncBriefLinks() {
+  const briefId = (state.diagnostic || {}).remoteBriefId || "";
+  document.querySelectorAll("a[href]").forEach((link) => {
+    const href = link.getAttribute("href");
+    if (!href || href.startsWith("#")) return;
+    if (!/\.html($|\?)/.test(href)) return;
+    const url = new URL(href, window.location.href);
+    if (briefId) {
+      url.searchParams.set("brief", briefId);
+    } else {
+      url.searchParams.delete("brief");
+    }
+    if (url.pathname.endsWith("search-compare.html")) {
+      if (!url.searchParams.get("report")) {
+        url.searchParams.delete("report");
+      }
+    } else {
+      url.searchParams.delete("report");
+    }
+    link.href = `${url.pathname.split("/").pop()}${url.search}${url.hash}`;
+  });
+}
+
+function setServiceStatus(id, message) {
+  const element = document.getElementById(id);
+  if (!element) return;
+  if (!message) {
+    element.innerHTML = "";
+    return;
+  }
+  element.innerHTML = message;
 }
 
 function renderChip(label, attributes, active) {
