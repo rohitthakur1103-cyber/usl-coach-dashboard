@@ -227,6 +227,13 @@ function bindControls() {
       void saveCompareReport();
     });
   }
+
+  const printReportButton = document.getElementById("printReportButton");
+  if (printReportButton) {
+    printReportButton.addEventListener("click", () => {
+      window.print();
+    });
+  }
 }
 
 function render() {
@@ -587,6 +594,69 @@ function buildRecommendationEvidence(top, alternatives, patternSummary) {
   return evidence.slice(0, 4);
 }
 
+function buildSnapshotCards(context) {
+  if (!context.top) return null;
+  return {
+    action: {
+      value: context.action.title,
+      detail: context.action.summary,
+    },
+    coach: {
+      value: context.top.coachName,
+      detail: `${context.top.team} · ${context.top.decision} · ${round(context.top.executiveScore, 1)} executive score`,
+    },
+    reason: {
+      value: context.reasons[0] || "The visible evidence still places this profile first.",
+      detail: context.reasons[1] || "The deeper report explains how that edge shows up in the dataset.",
+    },
+    risk: {
+      value: context.caveats[0] || "No single risk overrides the recommendation.",
+      detail: context.confidence.detail,
+    },
+  };
+}
+
+function buildDecisionMemo(context) {
+  if (!context.top) return null;
+  const second = context.second ? context.second.coachName : "the rest of the visible pool";
+  const leadReason = context.reasons[0] || "the weighted evidence model currently favors this profile";
+  const supportReason = context.reasons[1] || "the visible coaching history aligns more cleanly with the saved brief than nearby alternatives";
+  const watchout = context.caveats[0] || "leadership should still pressure-test availability and club fit";
+
+  return {
+    lead: `If leadership needs a directional answer today, ${lowercaseFirst(context.action.title)}.`,
+    body: `${context.top.coachName} is the clearest current recommendation because ${lowercaseFirst(leadReason)} ${lowercaseFirst(supportReason)}. Compared with ${second}, the case is easier to defend in a room because the fit story and measurable evidence point in the same direction.`,
+    watchout: `Before the recommendation becomes final, the main thing to verify is this: ${watchout}`,
+  };
+}
+
+function buildRecommendationChecklist(context) {
+  if (!context.top) return [];
+  const checklist = [
+    `Confirm availability, timing, and compensation realities for ${context.top.coachName}.`,
+    `Stress-test the leadership and culture signal through references, not just the results line.`,
+    "Make sure the club timeline actually matches the recommendation instead of assuming the same profile fits every situation.",
+  ];
+
+  if ((context.top.totalMatches || 0) < 10) {
+    checklist.push("Challenge how much confidence the organization should place on a limited documented sample.");
+  }
+  if (context.top.isInterim) {
+    checklist.push("Separate interim bounce effects from evidence of a durable long-term coaching fit.");
+  }
+  if (context.top.trendValue < 0) {
+    checklist.push("Review the negative trend language in the notes and ask whether it is still active or already resolved.");
+  }
+  if (state.diagnostic && state.diagnostic.priorities && state.diagnostic.priorities.includes("usl_experience") && !context.top.experience.uslCoaching) {
+    checklist.push("Test how comfortable leadership is with translation risk if prior direct USL coaching experience is missing.");
+  }
+  if (state.diagnostic && state.diagnostic.decisionType === "replace_and_hire") {
+    checklist.push("Compare this profile against one contrasting finalist before closing the search.");
+  }
+
+  return checklist.slice(0, 5);
+}
+
 function renderRecommendationPage(records, patternSummary) {
   const headline = document.getElementById("decisionHeadline");
   const reasons = document.getElementById("decisionReasonList");
@@ -595,6 +665,10 @@ function renderRecommendationPage(records, patternSummary) {
   const primary = document.getElementById("recommendationPrimary");
   const alternatives = document.getElementById("recommendationAlternatives");
   const evidence = document.getElementById("recommendationEvidence");
+  const snapshotAction = document.getElementById("snapshotAction");
+  const snapshotCoach = document.getElementById("snapshotCoach");
+  const snapshotReason = document.getElementById("snapshotReason");
+  const snapshotRisk = document.getElementById("snapshotRisk");
   if (!headline || !reasons || !confidence || !caveats || !primary || !alternatives || !evidence) return;
 
   const context = buildRecommendationContext(records, patternSummary);
@@ -606,6 +680,9 @@ function renderRecommendationPage(records, patternSummary) {
     primary.innerHTML = `<p>No visible coach is currently strong enough to surface as a lead recommendation.</p>`;
     alternatives.innerHTML = `<p>Widen the visible pool or clear filters to bring more candidates back into scope.</p>`;
     evidence.innerHTML = "";
+    [snapshotAction, snapshotCoach, snapshotReason, snapshotRisk].forEach((element) => {
+      if (element) element.innerHTML = `<p>Not enough evidence is visible yet.</p>`;
+    });
     return;
   }
 
@@ -639,6 +716,14 @@ function renderRecommendationPage(records, patternSummary) {
     ? context.alternatives.map(renderRecommendationAlternative).join("")
     : `<p>No close alternatives are visible in the current decision pool.</p>`;
   evidence.innerHTML = context.evidence.map(renderEvidenceItem).join("");
+
+  const snapshot = buildSnapshotCards(context);
+  if (snapshot && snapshotAction && snapshotCoach && snapshotReason && snapshotRisk) {
+    snapshotAction.innerHTML = renderSnapshotCard(snapshot.action);
+    snapshotCoach.innerHTML = renderSnapshotCard(snapshot.coach);
+    snapshotReason.innerHTML = renderSnapshotCard(snapshot.reason);
+    snapshotRisk.innerHTML = renderSnapshotCard(snapshot.risk);
+  }
 }
 
 function renderDetailedReport(records, patternSummary) {
@@ -647,6 +732,8 @@ function renderDetailedReport(records, patternSummary) {
   const alternatives = document.getElementById("reportAlternatives");
   const evidence = document.getElementById("reportEvidence");
   const appendix = document.getElementById("reportAppendix");
+  const memo = document.getElementById("reportMemo");
+  const checklist = document.getElementById("reportChecklist");
   if (!summary || !primary || !alternatives || !evidence || !appendix) return;
 
   const reportRecords = state.reportRecordSet ? mergeFinderResults(records, state.reportRecordSet) : records;
@@ -660,6 +747,8 @@ function renderDetailedReport(records, patternSummary) {
       alternatives.innerHTML = "";
       evidence.innerHTML = "";
       appendix.innerHTML = "";
+      if (memo) memo.innerHTML = "";
+      if (checklist) checklist.innerHTML = "";
       return;
     }
     const comparison = normalizeComparisonResult(state.compareResult, compareCoachA, compareCoachB);
@@ -688,6 +777,21 @@ function renderDetailedReport(records, patternSummary) {
       </details>
     `;
     appendix.innerHTML = renderAppendix(reportRecords, buildRecommendationContext(reportRecords, patternSummary));
+    if (memo) {
+      memo.innerHTML = `
+        <p class="memo-lead">${escapeHtml(comparison.summary)}</p>
+        <p>This saved report is acting as a finalist comparison rather than a single-coach recommendation.</p>
+      `;
+    }
+    if (checklist) {
+      checklist.innerHTML = `
+        <ul class="checklist-list">
+          <li>Review whether the winning case still holds once availability and compensation are considered.</li>
+          <li>Pressure-test the losing finalist on the specific dimension where they trailed most clearly.</li>
+          <li>Use Advanced Tools if leadership wants a third benchmark before closing the decision.</li>
+        </ul>
+      `;
+    }
     return;
   }
 
@@ -698,8 +802,13 @@ function renderDetailedReport(records, patternSummary) {
     alternatives.innerHTML = "";
     evidence.innerHTML = "";
     appendix.innerHTML = "";
+    if (memo) memo.innerHTML = "";
+    if (checklist) checklist.innerHTML = "";
     return;
   }
+
+  const decisionMemo = buildDecisionMemo(context);
+  const nextStepChecklist = buildRecommendationChecklist(context);
 
   summary.innerHTML = `
     <h2>${escapeHtml(context.action.title)}</h2>
@@ -745,6 +854,22 @@ function renderDetailedReport(records, patternSummary) {
   `;
 
   appendix.innerHTML = renderAppendix(reportRecords, context);
+
+  if (memo && decisionMemo) {
+    memo.innerHTML = `
+      <p class="memo-lead">${escapeHtml(decisionMemo.lead)}</p>
+      <p>${escapeHtml(decisionMemo.body)}</p>
+      <p class="memo-watchout">${escapeHtml(decisionMemo.watchout)}</p>
+    `;
+  }
+
+  if (checklist) {
+    checklist.innerHTML = `
+      <ul class="checklist-list">
+        ${nextStepChecklist.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+      </ul>
+    `;
+  }
 }
 
 function renderRecommendationPrimaryCard(record) {
@@ -783,6 +908,13 @@ function renderEvidenceItem(item) {
       <strong>${escapeHtml(item.label)}</strong>
       <p>${escapeHtml(item.body)}</p>
     </div>
+  `;
+}
+
+function renderSnapshotCard(item) {
+  return `
+    <strong class="snapshot-value">${escapeHtml(item.value)}</strong>
+    <p>${escapeHtml(item.detail)}</p>
   `;
 }
 
@@ -2314,4 +2446,10 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function lowercaseFirst(value) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }

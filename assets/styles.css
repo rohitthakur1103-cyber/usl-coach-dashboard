@@ -1187,6 +1187,73 @@ th {
   margin-top: 18px;
 }
 
+.snapshot-grid,
+.memo-grid {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.snapshot-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.memo-grid {
+  grid-template-columns: 1.1fr 0.9fr;
+}
+
+.snapshot-card,
+.memo-card {
+  padding: 22px;
+}
+
+.snapshot-body,
+.memo-body {
+  display: grid;
+  gap: 12px;
+}
+
+.snapshot-value,
+.memo-lead {
+  display: block;
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  color: var(--navy);
+}
+
+.snapshot-value {
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.memo-lead {
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+
+.snapshot-body p,
+.memo-body p {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.6;
+}
+
+.memo-watchout {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.checklist-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-soft);
+  line-height: 1.7;
+}
+
+.checklist-list li + li {
+  margin-top: 8px;
+}
+
 .decision-panel,
 .report-panel {
   padding: 22px;
@@ -1430,6 +1497,8 @@ th {
   .decision-tools,
   .decision-sheet,
   .decision-grid,
+  .snapshot-grid,
+  .memo-grid,
   .decision-brief-bar,
   .report-grid,
   .decision-evidence,
@@ -1471,6 +1540,8 @@ th {
   .dossier-panel,
   .decision-panel,
   .report-panel,
+  .snapshot-card,
+  .memo-card,
   .decision-sheet,
   .decision-brief-bar {
     padding: 18px;
@@ -1499,6 +1570,8 @@ th {
   .overview-grid,
   .page-link-grid,
   .decision-evidence,
+  .snapshot-grid,
+  .memo-grid,
   .report-grid,
   .report-compare-grid {
     grid-template-columns: 1fr;
@@ -1537,5 +1610,44 @@ th {
 
   .appendix-row {
     grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+    color: #111;
+  }
+
+  body::before,
+  .site-nav,
+  .hero-actions,
+  .decision-brief-actions,
+  #printReportButton {
+    display: none !important;
+  }
+
+  .page-shell {
+    width: 100%;
+    margin: 0;
+  }
+
+  .panel,
+  .decision-sheet {
+    box-shadow: none;
+    border: 1px solid #d9d9d9;
+    background: #fff !important;
+    color: #111;
+  }
+
+  .decision-headline-block p,
+  .decision-side-block p,
+  .snapshot-body p,
+  .memo-body p,
+  .recommendation-card p,
+  .recommendation-list-item p,
+  .evidence-item p,
+  .appendix-block p {
+    color: #333;
   }
 }
