@@ -27,6 +27,7 @@ const DIAGNOSTIC_STORAGE_KEY = "usl_coach_diagnostic_profile";
 
 const state = {
   mode: "patterns",
+  pageMode: "patterns",
   search: "",
   selectedLeagues: new Set((dashboardData.summary && dashboardData.summary.leagues) || []),
   selectedStatuses: new Set(["current", "former"]),
@@ -51,12 +52,16 @@ const state = {
   compareResultKey: "",
   compareResult: null,
   compareStatus: "",
+  loadedReport: null,
+  loadedReportType: "",
+  reportRecordSet: null,
 };
 
 document.addEventListener("DOMContentLoaded", initDashboard);
 
 function initDashboard() {
-  state.mode = normalizeMode(window.PAGE_MODE || state.mode);
+  state.pageMode = normalizeMode(window.PAGE_MODE || state.mode);
+  state.mode = state.pageMode;
   state.diagnostic = loadDiagnosticProfile();
   bindControls();
   populateMeta();
@@ -249,6 +254,8 @@ function render() {
   renderComparePanel(ranked);
   renderBriefSummary();
   renderDiagnosticPanels(ranked, successPatterns);
+  renderRecommendationPage(ranked, successPatterns);
+  renderDetailedReport(ranked, successPatterns);
 }
 
 async function initializeServiceState() {
@@ -294,6 +301,8 @@ async function hydrateReportFromService(reportId) {
   try {
     const report = await serviceApi.fetchReport(reportId);
     if (!report) return;
+    state.loadedReport = report;
+    state.loadedReportType = report.reportType || "";
 
     if (report.brief) {
       state.diagnostic = {
@@ -305,16 +314,22 @@ async function hydrateReportFromService(reportId) {
     }
 
     if (report.reportType === "finder") {
-      state.mode = "finder";
+      if (state.pageMode !== "report") {
+        state.mode = "finder";
+      }
       state.finderPrompt = report.payload.prompt || "";
-      state.finderRemoteResults = Array.isArray(report.payload.records)
+      const reportRecords = Array.isArray(report.payload.records)
         ? report.payload.records.map(serviceApi.normalizeCoachRecord)
         : null;
+      state.finderRemoteResults = reportRecords;
+      state.reportRecordSet = reportRecords;
       setServiceStatus("finderSyncStatus", `Loaded saved search report "${report.title || "Untitled report"}".`);
     }
 
     if (report.reportType === "compare") {
-      state.mode = "compare";
+      if (state.pageMode !== "report") {
+        state.mode = "compare";
+      }
       state.compareA = report.payload.coach_a_id || null;
       state.compareB = report.payload.coach_b_id || null;
       state.compareResult = report.payload.result || null;
@@ -377,6 +392,434 @@ function getCurrentVisibleRecords() {
     .map((record) => scoreRecord(record, patternSummary))
     .sort((left, right) => right.executiveScore - left.executiveScore || (right.winPct || 0) - (left.winPct || 0));
   return getRankedRecords(scored);
+}
+
+function getDecisionScopedRecords(records) {
+  const diagnostic = state.diagnostic || {};
+  if (!records.length) return records;
+
+  if (diagnostic.decisionType === "retain_current") {
+    const currentRecords = records.filter((record) => record.isCurrent && !record.isInterim);
+    return currentRecords.length ? currentRecords : records;
+  }
+
+  if (diagnostic.decisionType === "replace_and_hire" || diagnostic.decisionType === "build_shortlist") {
+    const formerRecords = records.filter((record) => !record.isCurrent);
+    return formerRecords.length ? formerRecords : records;
+  }
+
+  return records;
+}
+
+function buildRecommendationContext(records, patternSummary) {
+  const scopedRecords = getDecisionScopedRecords(records);
+  const top = scopedRecords[0] || null;
+  const alternatives = top ? scopedRecords.filter((record) => record.id !== top.id).slice(0, 3) : [];
+  const second = alternatives[0] || null;
+  const confidence = classifyConfidence(top, second);
+  return {
+    scopedRecords,
+    top,
+    alternatives,
+    second,
+    confidence,
+    action: buildRecommendedAction(top, second, patternSummary),
+    reasons: buildPrimaryReasons(top, second, patternSummary),
+    caveats: buildPrimaryCaveats(top),
+    evidence: buildRecommendationEvidence(top, alternatives, patternSummary),
+  };
+}
+
+function classifyConfidence(top, second) {
+  if (!top) {
+    return { label: "Unclear", detail: "There is not enough visible evidence to make a clean recommendation yet." };
+  }
+
+  const margin = second ? top.executiveScore - second.executiveScore : 8;
+  const strongFit = (top.diagnosticFit || 0) >= 60;
+  const sample = top.totalMatches || 0;
+
+  if (margin >= 8 && strongFit && sample >= 15) {
+    return { label: "High", detail: "The top option separates clearly on fit, score, and documented sample size." };
+  }
+  if (margin >= 3 && sample >= 8) {
+    return { label: "Moderate", detail: "There is a directional leader, but the gap over the next option is still worth noting." };
+  }
+  return { label: "Low", detail: "The lead recommendation is narrow, lightly sampled, or still sensitive to context." };
+}
+
+function buildRecommendedAction(top, second, patternSummary) {
+  if (!top) {
+    return {
+      title: "No recommendation yet",
+      summary: "The current filters are too narrow to make a confident recommendation.",
+    };
+  }
+
+  const diagnostic = state.diagnostic || {};
+  const benchmark = patternSummary.averageWinPct;
+
+  if (diagnostic.decisionType === "retain_current") {
+    if (top.decision === "Retain") {
+      return {
+        title: `Retain ${top.coachName}`,
+        summary: `${top.coachName} is the strongest current-seat case based on results, stability, and fit to the saved brief.`,
+      };
+    }
+    if (top.decision === "Monitor") {
+      return {
+        title: `Keep ${top.coachName}, but monitor the seat closely`,
+        summary: `${top.coachName} still grades as the best current-seat option, but the recommendation is not strong enough to call fully secure.`,
+      };
+    }
+    return {
+      title: "Prepare for a transition",
+      summary: `${top.coachName} does not clear the threshold for a clean retention call, and the current seat carries visible pressure.`,
+    };
+  }
+
+  if (diagnostic.decisionType === "build_shortlist") {
+    return {
+      title: `Open the shortlist with ${top.coachName}`,
+      summary: `${top.coachName} gives leadership the best first conversation because the profile separates on documented fit and executive score.`,
+    };
+  }
+
+  const benchmarkLine = Number.isFinite(benchmark) ? ` The profile also sits ${signedPercentage((top.winPct || 0) - benchmark)} versus the visible benchmark.` : "";
+  return {
+    title: `Prioritize ${top.coachName} as the lead target`,
+    summary: `${top.coachName} is the clearest hire recommendation for the saved brief, with the strongest overall fit among visible options.${benchmarkLine}`,
+  };
+}
+
+function buildPrimaryReasons(top, second, patternSummary) {
+  if (!top) return [];
+  const reasons = [];
+
+  if ((top.diagnosticFit || 0) >= 65) {
+    reasons.push(`The profile matches ${Math.round(top.diagnosticFit)}% of the saved executive brief.`);
+  }
+  if ((top.patternFit || 0) >= 60) {
+    reasons.push(`It overlaps with most of the strongest success patterns in the visible pool.`);
+  }
+  if (Number.isFinite(top.winPct) && Number.isFinite(patternSummary.averageWinPct) && (top.winPct - patternSummary.averageWinPct) >= 0.05) {
+    reasons.push(`Documented results sit materially above the current benchmark for the visible pool.`);
+  }
+  if ((top.executive.stabilityIndex || 0) >= 0.6) {
+    reasons.push(`The tenure profile is more stable than most alternatives leadership would compare against.`);
+  }
+  if (top.experience.uslCoaching) {
+    reasons.push(`There is prior USL coaching experience in the background, which lowers translation risk.`);
+  }
+  if (top.signals.playoffHistory) {
+    reasons.push(`The record includes playoff or title-level evidence instead of only regular-season exposure.`);
+  }
+  if (second && (top.executiveScore - second.executiveScore) >= 5) {
+    reasons.push(`The lead over the next option is wide enough to defend in a board conversation.`);
+  }
+
+  if (!reasons.length) {
+    reasons.push(`The overall weighted evidence model still places this profile slightly ahead of the rest of the visible pool.`);
+  }
+
+  return reasons.slice(0, 4);
+}
+
+function buildPrimaryCaveats(top) {
+  if (!top) return [];
+  const caveats = [];
+  const diagnostic = state.diagnostic || {};
+
+  if ((top.totalMatches || 0) < 10) {
+    caveats.push("The documented sample is still small, so the case should be treated as directional rather than fully settled.");
+  }
+  if (top.isInterim) {
+    caveats.push("This record comes from an interim context, which makes the tenure signal less stable.");
+  }
+  if (top.trendValue < 0) {
+    caveats.push("The workbook notes carry negative trend language that should be addressed in any final decision meeting.");
+  }
+  if (diagnostic.priorities && diagnostic.priorities.includes("usl_experience") && !top.experience.uslCoaching) {
+    caveats.push("The saved brief values USL experience, but this profile does not have a direct prior USL coaching track record.");
+  }
+  if (diagnostic.decisionType === "replace_and_hire" && top.isCurrent) {
+    caveats.push("The top profile is currently in an active role, so availability would need to be checked separately.");
+  }
+
+  if (!caveats.length) {
+    caveats.push("No single caveat overrides the recommendation, but leadership should still pressure-test club fit and availability.");
+  }
+
+  return caveats.slice(0, 3);
+}
+
+function buildRecommendationEvidence(top, alternatives, patternSummary) {
+  if (!top) return [];
+  const evidence = [];
+  const leadPattern = patternSummary.patterns[0];
+
+  evidence.push({
+    label: "Recommended coach",
+    body: `${top.coachName} currently leads the recommendation with an executive score of ${round(top.executiveScore, 1)} and a ${percentage(top.winPct)} documented win rate.`,
+  });
+
+  if (alternatives[0]) {
+    evidence.push({
+      label: "Closest alternative",
+      body: `${alternatives[0].coachName} is the nearest alternative, but still trails by ${round(top.executiveScore - alternatives[0].executiveScore, 1)} points on the current model.`,
+    });
+  }
+
+  if (leadPattern) {
+    evidence.push({
+      label: "Best supporting pattern",
+      body: `${leadPattern.label} is the clearest measurable edge in the current pool at ${signedPercentage(leadPattern.delta)} of win-rate lift.`,
+    });
+  }
+
+  if (top.signals.offFieldContext || top.signals.turnaroundEvidence) {
+    evidence.push({
+      label: "Context signal",
+      body: `${top.coachName} also brings ${top.signals.turnaroundEvidence ? "turnaround evidence" : "off-field organizational context"} that helps explain why the case is stronger than results alone.`,
+    });
+  }
+
+  return evidence.slice(0, 4);
+}
+
+function renderRecommendationPage(records, patternSummary) {
+  const headline = document.getElementById("decisionHeadline");
+  const reasons = document.getElementById("decisionReasonList");
+  const confidence = document.getElementById("decisionConfidence");
+  const caveats = document.getElementById("decisionCaveats");
+  const primary = document.getElementById("recommendationPrimary");
+  const alternatives = document.getElementById("recommendationAlternatives");
+  const evidence = document.getElementById("recommendationEvidence");
+  if (!headline || !reasons || !confidence || !caveats || !primary || !alternatives || !evidence) return;
+
+  const context = buildRecommendationContext(records, patternSummary);
+  if (!context.top) {
+    headline.innerHTML = `<h2>No recommendation yet</h2><p>The current filters do not leave enough evidence to make a clear executive call.</p>`;
+    reasons.innerHTML = "";
+    confidence.innerHTML = "";
+    caveats.innerHTML = "";
+    primary.innerHTML = `<p>No visible coach is currently strong enough to surface as a lead recommendation.</p>`;
+    alternatives.innerHTML = `<p>Widen the visible pool or clear filters to bring more candidates back into scope.</p>`;
+    evidence.innerHTML = "";
+    return;
+  }
+
+  headline.innerHTML = `
+    <h2>${escapeHtml(context.action.title)}</h2>
+    <p>${escapeHtml(context.action.summary)}</p>
+  `;
+
+  reasons.innerHTML = `
+    <h3>Why this is the call</h3>
+    <ul class="decision-bullets">
+      ${context.reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join("")}
+    </ul>
+  `;
+
+  confidence.innerHTML = `
+    <p class="detail-label">Confidence</p>
+    <strong>${escapeHtml(context.confidence.label)}</strong>
+    <p>${escapeHtml(context.confidence.detail)}</p>
+  `;
+
+  caveats.innerHTML = `
+    <p class="detail-label">What to watch</p>
+    <ul class="decision-bullets">
+      ${context.caveats.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+    </ul>
+  `;
+
+  primary.innerHTML = renderRecommendationPrimaryCard(context.top);
+  alternatives.innerHTML = context.alternatives.length
+    ? context.alternatives.map(renderRecommendationAlternative).join("")
+    : `<p>No close alternatives are visible in the current decision pool.</p>`;
+  evidence.innerHTML = context.evidence.map(renderEvidenceItem).join("");
+}
+
+function renderDetailedReport(records, patternSummary) {
+  const summary = document.getElementById("reportExecutiveSummary");
+  const primary = document.getElementById("reportPrimary");
+  const alternatives = document.getElementById("reportAlternatives");
+  const evidence = document.getElementById("reportEvidence");
+  const appendix = document.getElementById("reportAppendix");
+  if (!summary || !primary || !alternatives || !evidence || !appendix) return;
+
+  const reportRecords = state.reportRecordSet ? mergeFinderResults(records, state.reportRecordSet) : records;
+
+  if (state.loadedReportType === "compare" && state.loadedReport) {
+    const compareCoachA = reportRecords.find((record) => record.id === state.compareA);
+    const compareCoachB = reportRecords.find((record) => record.id === state.compareB);
+    if (!compareCoachA || !compareCoachB) {
+      summary.innerHTML = `<p>The saved compare report loaded, but one of the coaches is no longer available in the current visible dataset.</p>`;
+      primary.innerHTML = "";
+      alternatives.innerHTML = "";
+      evidence.innerHTML = "";
+      appendix.innerHTML = "";
+      return;
+    }
+    const comparison = normalizeComparisonResult(state.compareResult, compareCoachA, compareCoachB);
+    summary.innerHTML = `
+      <h2>${escapeHtml(comparison.winner)}</h2>
+      <p>${escapeHtml(comparison.summary)}</p>
+      ${state.loadedReport.title ? `<p class="report-kicker">Loaded report: ${escapeHtml(state.loadedReport.title)}</p>` : ""}
+    `;
+    primary.innerHTML = `
+      <div class="report-compare-grid">
+        <div>${compareCoachA ? renderRecommendationPrimaryCard(compareCoachA) : "<p>Coach A not found in the current pool.</p>"}</div>
+        <div>${compareCoachB ? renderRecommendationPrimaryCard(compareCoachB) : "<p>Coach B not found in the current pool.</p>"}</div>
+      </div>
+    `;
+    alternatives.innerHTML = `
+      <div class="report-callout">
+        <h3>Side-by-side takeaway</h3>
+        <p>${escapeHtml(comparison.aCase)}</p>
+        <p>${escapeHtml(comparison.bCase)}</p>
+      </div>
+    `;
+    evidence.innerHTML = `
+      <details class="report-detail" open>
+        <summary>Why the winner came out ahead</summary>
+        <p>${escapeHtml(comparison.summary)}</p>
+      </details>
+    `;
+    appendix.innerHTML = renderAppendix(reportRecords, buildRecommendationContext(reportRecords, patternSummary));
+    return;
+  }
+
+  const context = buildRecommendationContext(reportRecords, buildPatternSummary(reportRecords));
+  if (!context.top) {
+    summary.innerHTML = `<p>No detailed report is available because there is not yet a visible recommendation.</p>`;
+    primary.innerHTML = "";
+    alternatives.innerHTML = "";
+    evidence.innerHTML = "";
+    appendix.innerHTML = "";
+    return;
+  }
+
+  summary.innerHTML = `
+    <h2>${escapeHtml(context.action.title)}</h2>
+    <p>${escapeHtml(context.action.summary)}</p>
+    <div class="report-summary-metrics">
+      <div><span>Confidence</span><strong>${escapeHtml(context.confidence.label)}</strong></div>
+      <div><span>Lead coach</span><strong>${escapeHtml(context.top.coachName)}</strong></div>
+      <div><span>Score</span><strong>${round(context.top.executiveScore, 1)}</strong></div>
+    </div>
+  `;
+
+  primary.innerHTML = `
+    ${renderRecommendationPrimaryCard(context.top)}
+    <div class="report-callout">
+      <h3>Recommendation narrative</h3>
+      <p>${escapeHtml(buildCoachProfile(context.top, reportRecords, buildPatternSummary(reportRecords)).recommendation)}</p>
+    </div>
+  `;
+
+  alternatives.innerHTML = context.alternatives.length
+    ? context.alternatives.map(renderRecommendationAlternative).join("")
+    : `<p>No meaningful alternative currently sits close enough to the top recommendation to require separate discussion.</p>`;
+
+  evidence.innerHTML = `
+    <details class="report-detail" open>
+      <summary>Why this profile leads</summary>
+      <ul class="decision-bullets">
+        ${context.reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join("")}
+      </ul>
+    </details>
+    <details class="report-detail">
+      <summary>What should still be challenged</summary>
+      <ul class="decision-bullets">
+        ${context.caveats.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+      </ul>
+    </details>
+    <details class="report-detail">
+      <summary>Pattern and benchmark evidence</summary>
+      <div class="report-evidence-list">
+        ${context.evidence.map(renderEvidenceItem).join("")}
+      </div>
+    </details>
+  `;
+
+  appendix.innerHTML = renderAppendix(reportRecords, context);
+}
+
+function renderRecommendationPrimaryCard(record) {
+  return `
+    <div class="recommendation-card">
+      <h3>${escapeHtml(record.coachName)}</h3>
+      <p class="recommendation-subline">${escapeHtml(record.team)} · ${escapeHtml(record.league)}</p>
+      <div class="recommendation-metrics">
+        <span>Score ${round(record.executiveScore, 1)}</span>
+        <span>${percentage(record.winPct)} win rate</span>
+        <span>${escapeHtml(record.tenureLabel || "Unknown tenure")}</span>
+      </div>
+      <p>${escapeHtml(buildCoachProfile(record, getDecisionScopedRecords(getCurrentVisibleRecords()), buildPatternSummary(getCurrentVisibleRecords())).story)}</p>
+    </div>
+  `;
+}
+
+function renderRecommendationAlternative(record) {
+  return `
+    <div class="recommendation-list-item">
+      <div>
+        <strong>${escapeHtml(record.coachName)}</strong>
+        <p>${escapeHtml(record.team)} · ${escapeHtml(record.decision)}</p>
+      </div>
+      <div class="recommendation-list-metrics">
+        <span>${round(record.executiveScore, 1)}</span>
+        <span>${percentage(record.winPct)}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderEvidenceItem(item) {
+  return `
+    <div class="evidence-item">
+      <strong>${escapeHtml(item.label)}</strong>
+      <p>${escapeHtml(item.body)}</p>
+    </div>
+  `;
+}
+
+function renderAppendix(records, context) {
+  const top = context.top;
+  const detail = getRecordDetail(top);
+  const patternSummary = buildPatternSummary(records);
+  const topPatterns = patternSummary.patterns.slice(0, 5);
+
+  return `
+    <details class="report-detail">
+      <summary>Full coach history and stint notes</summary>
+      <div class="appendix-block">
+        <p>${escapeHtml(detail.experienceSummary || top.experienceSummary || "No extended coaching history text is available in the current dataset view.")}</p>
+        <p>${escapeHtml(detail.notesOnStint || top.notesOnStint || "No extra club-context note is available for this recommendation.")}</p>
+      </div>
+    </details>
+    <details class="report-detail">
+      <summary>Top measurable patterns in this pool</summary>
+      <ul class="decision-bullets">
+        ${topPatterns.map((pattern) => `<li>${escapeHtml(`${pattern.label}: ${signedPercentage(pattern.delta)} win-rate lift, seen in ${pattern.withCount} visible coaches.`)}</li>`).join("")}
+      </ul>
+    </details>
+    <details class="report-detail">
+      <summary>Decision board appendix</summary>
+      <div class="appendix-table">
+        ${records.slice(0, 8).map((record) => `
+          <div class="appendix-row">
+            <strong>${escapeHtml(record.coachName)}</strong>
+            <span>${escapeHtml(record.team)}</span>
+            <span>${escapeHtml(record.decision)}</span>
+            <span>${round(record.executiveScore, 1)}</span>
+          </div>
+        `).join("")}
+      </div>
+    </details>
+  `;
 }
 
 function syncControls() {
@@ -600,7 +1043,7 @@ function classifyDecision(record, score, avgWinPct, trend) {
     return "Context only";
   }
 
-  if (state.mode === "board") {
+  if (state.mode === "board" || state.mode === "recommendation" || state.mode === "report") {
     if (record.isCurrent) {
       if (record.isInterim) return "Interim seat";
       if (matches < 10) return "Too early";
@@ -1026,7 +1469,7 @@ function buildCoachProfile(record, records, patternSummary) {
   const recommendation =
     state.mode === "patterns"
       ? `${record.coachName} is most useful here as a ${record.decision.toLowerCase()} for the active brief. The profile ranks in roughly the ${percentile}th percentile of the visible pool and shows how the saved criteria appear in a real coaching history.`
-      : state.mode === "board"
+      : state.mode === "board" || state.mode === "recommendation" || state.mode === "report"
         ? `${record.coachName} profiles as a ${record.decision.toLowerCase()} on the executive board. The case is being driven by ${percentage(record.winPct)} results, ${record.tenureLabel} of documented tenure, and ${record.trendLabel.toLowerCase()} context.`
         : state.mode === "retention"
           ? `${record.coachName} profiles as a ${record.decision.toLowerCase()} case. The seat ranks in roughly the ${percentile}th percentile of the visible pool, driven by ${percentage(record.winPct)} results, ${record.tenureLabel} of documented tenure, and ${record.trendLabel.toLowerCase()} context.`
@@ -1619,6 +2062,22 @@ function buildPriorityPatternLines(records, patternSummary, diagnostic) {
 }
 
 function buildModeGuideLines(mode) {
+  if (mode === "recommendation") {
+    return [
+      "Use this page to make the initial executive call before you ask people to absorb a full report.",
+      "Lead with the action, the top coach, and the short reason list.",
+      "Open the detailed report only if someone wants to challenge the logic or review the appendix.",
+    ];
+  }
+
+  if (mode === "report") {
+    return [
+      "Use this page when the recommendation needs a fuller written defense.",
+      "Keep the executive summary at the top and open the appendix only when someone asks for more detail.",
+      "Move to Advanced Tools when the discussion shifts into a finalist comparison or a narrower search.",
+    ];
+  }
+
   if (mode === "patterns") {
     return [
       "Read this page as the translation layer between the executive brief and the raw coaching histories.",
@@ -1701,8 +2160,10 @@ function describeRisk(risk) {
 }
 
 function normalizeMode(mode) {
-  if (mode === "retention") return "patterns";
-  if (mode === "hiring") return "board";
+  if (mode === "retention") return "report";
+  if (mode === "hiring") return "recommendation";
+  if (mode === "patterns") return "report";
+  if (mode === "board") return "recommendation";
   return mode || "patterns";
 }
 
@@ -1723,7 +2184,7 @@ function buildPageUrl(page, params = {}) {
 }
 
 function buildShareableReportUrl(reportId) {
-  return buildPageUrl("./search-compare.html", {
+  return buildPageUrl("./report.html", {
     brief: (state.diagnostic || {}).remoteBriefId || "",
     report: reportId,
   });
@@ -1731,6 +2192,7 @@ function buildShareableReportUrl(reportId) {
 
 function syncBriefLinks() {
   const briefId = (state.diagnostic || {}).remoteBriefId || "";
+  const activeReportId = state.loadedReport ? state.loadedReport.publicId : "";
   document.querySelectorAll("a[href]").forEach((link) => {
     const href = link.getAttribute("href");
     if (!href || href.startsWith("#")) return;
@@ -1741,10 +2203,10 @@ function syncBriefLinks() {
     } else {
       url.searchParams.delete("brief");
     }
-    if (url.pathname.endsWith("search-compare.html")) {
-      if (!url.searchParams.get("report")) {
-        url.searchParams.delete("report");
-      }
+    if (url.pathname.endsWith("report.html") && activeReportId) {
+      url.searchParams.set("report", activeReportId);
+    } else if (url.pathname.endsWith("search-compare.html")) {
+      url.searchParams.delete("report");
     } else {
       url.searchParams.delete("report");
     }

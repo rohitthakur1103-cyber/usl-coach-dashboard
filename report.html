@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Detailed Report</title>
+    <link rel="stylesheet" href="./assets/styles.css">
+  </head>
+  <body data-page="report">
+    <div class="page-shell">
+      <nav class="site-nav panel">
+        <a class="nav-link" href="./index.html">1. Brief</a>
+        <a class="nav-link" href="./recommendation.html">2. Recommendation</a>
+        <a class="nav-link is-active" href="./report.html">3. Detailed Report</a>
+        <a class="nav-link" href="./search-compare.html">4. Advanced Tools</a>
+      </nav>
+
+      <header class="hero panel hero-compact">
+        <div class="hero-copy">
+          <p class="eyebrow">Step 3 of 4</p>
+          <h1>Detailed Report</h1>
+          <p class="hero-text">
+            This page is for deeper review. It keeps the executive summary at the top, then opens the recommendation logic,
+            alternatives, evidence, and appendix for anyone who wants the full story.
+          </p>
+        </div>
+        <div class="hero-note">
+          <div class="meta-stack">
+            <div class="meta-row"><span>Source</span><strong id="sourceFile">-</strong></div>
+            <div class="meta-row"><span>Updated</span><strong id="sourceUpdated">-</strong></div>
+            <div class="meta-row"><span>Coverage</span><strong id="datasetSummary">-</strong></div>
+          </div>
+        </div>
+      </header>
+
+      <section class="panel decision-brief-bar">
+        <div>
+          <p class="eyebrow">Active brief</p>
+          <div id="briefSummary" class="brief-summary"></div>
+        </div>
+        <div class="decision-brief-actions">
+          <a class="secondary-button" href="./recommendation.html">Back to recommendation</a>
+          <a class="secondary-button" href="./search-compare.html">Open advanced tools</a>
+        </div>
+      </section>
+
+      <section class="report-grid">
+        <article class="panel report-panel">
+          <p class="eyebrow">Executive summary</p>
+          <div id="reportExecutiveSummary" class="report-panel-body"></div>
+        </article>
+        <article class="panel report-panel">
+          <p class="eyebrow">Primary recommendation</p>
+          <div id="reportPrimary" class="report-panel-body"></div>
+        </article>
+        <article class="panel report-panel">
+          <p class="eyebrow">Alternative options</p>
+          <div id="reportAlternatives" class="report-panel-body"></div>
+        </article>
+        <article class="panel report-panel">
+          <p class="eyebrow">Supporting evidence</p>
+          <div id="reportEvidence" class="report-panel-body"></div>
+        </article>
+      </section>
+
+      <section class="panel report-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Appendix</p>
+            <h2>Full context for deeper review</h2>
+          </div>
+          <p class="panel-caption">Open the appendix only when someone wants the underlying notes, patterns, and board context.</p>
+        </div>
+        <div id="reportAppendix" class="report-panel-body"></div>
+      </section>
+    </div>
+    <script>window.PAGE_MODE = "report";</script>
+    <script defer src="./assets/config.js"></script>
+    <script defer src="./assets/api.js"></script>
+    <script defer src="./data/coach_insights.js"></script>
+    <script defer src="./assets/app.js"></script>
+  </body>
+</html>

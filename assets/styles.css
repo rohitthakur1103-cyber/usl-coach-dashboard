@@ -1088,6 +1088,235 @@ th {
   margin: 0;
 }
 
+.decision-brief-bar {
+  display: grid;
+  grid-template-columns: 1.2fr auto;
+  gap: 24px;
+  align-items: start;
+  margin-top: 18px;
+  padding: 24px;
+}
+
+.decision-brief-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.decision-sheet {
+  display: grid;
+  grid-template-columns: 1.45fr 0.8fr;
+  gap: 22px;
+  margin-top: 18px;
+  padding: 26px;
+  background:
+    linear-gradient(135deg, rgba(19, 32, 51, 0.97), rgba(28, 46, 73, 0.92)),
+    radial-gradient(circle at top right, rgba(204, 101, 49, 0.24), transparent 35%);
+  color: #f7ead6;
+}
+
+.decision-sheet .eyebrow,
+.decision-sheet .detail-label {
+  color: rgba(247, 234, 214, 0.72);
+}
+
+.decision-headline-block h2 {
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  font-size: clamp(2.2rem, 4vw, 3.4rem);
+  line-height: 0.98;
+}
+
+.decision-headline-block p,
+.decision-side-block p {
+  margin: 12px 0 0;
+  color: rgba(247, 234, 214, 0.9);
+  line-height: 1.6;
+}
+
+.decision-list {
+  margin-top: 24px;
+}
+
+.decision-list h3 {
+  margin: 0 0 10px;
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  font-size: 1.2rem;
+}
+
+.decision-bullets {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.65;
+}
+
+.decision-bullets li + li {
+  margin-top: 8px;
+}
+
+.decision-sheet-side {
+  display: grid;
+  gap: 14px;
+}
+
+.decision-side-block,
+.recommendation-card,
+.recommendation-list-item,
+.evidence-item,
+.report-callout,
+.appendix-row {
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.decision-side-block strong {
+  display: block;
+  margin-top: 8px;
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  font-size: 1.65rem;
+  color: #fff3e2;
+}
+
+.decision-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.decision-panel,
+.report-panel {
+  padding: 22px;
+}
+
+.decision-panel-body,
+.report-panel-body {
+  display: grid;
+  gap: 14px;
+}
+
+.recommendation-card h3,
+.report-callout h3 {
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  font-size: 1.5rem;
+}
+
+.recommendation-card p,
+.recommendation-list-item p,
+.evidence-item p,
+.report-callout p,
+.appendix-block p {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.6;
+}
+
+.recommendation-subline,
+.report-kicker {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.recommendation-metrics,
+.recommendation-list-metrics,
+.report-summary-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.recommendation-metrics span,
+.recommendation-list-metrics span,
+.report-summary-metrics span {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 999px;
+  background: rgba(19, 32, 51, 0.06);
+  color: var(--navy);
+  font-size: 0.88rem;
+}
+
+.recommendation-list-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: start;
+}
+
+.decision-evidence,
+.report-grid {
+  display: grid;
+  gap: 18px;
+}
+
+.decision-evidence {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 18px;
+}
+
+.evidence-item strong {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--navy);
+}
+
+.report-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 18px;
+}
+
+.report-summary-metrics div {
+  display: grid;
+  gap: 4px;
+}
+
+.report-summary-metrics strong {
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  font-size: 1.35rem;
+  color: var(--navy);
+}
+
+.report-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.report-detail {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.report-detail + .report-detail {
+  margin-top: 8px;
+}
+
+.report-detail summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.report-evidence-list,
+.appendix-block,
+.appendix-table {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.appendix-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1.2fr 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
 .empty-state {
   padding: 18px;
   border-radius: 18px;
@@ -1198,7 +1427,13 @@ th {
   .analysis-grid,
   .detail-grid,
   .weight-block,
-  .decision-tools {
+  .decision-tools,
+  .decision-sheet,
+  .decision-grid,
+  .decision-brief-bar,
+  .report-grid,
+  .decision-evidence,
+  .report-compare-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1233,7 +1468,11 @@ th {
   .chart-panel,
   .benchmark-panel,
   .table-panel,
-  .dossier-panel {
+  .dossier-panel,
+  .decision-panel,
+  .report-panel,
+  .decision-sheet,
+  .decision-brief-bar {
     padding: 18px;
   }
 
@@ -1258,7 +1497,10 @@ th {
   .brief-grid,
   .priority-grid,
   .overview-grid,
-  .page-link-grid {
+  .page-link-grid,
+  .decision-evidence,
+  .report-grid,
+  .report-compare-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1277,7 +1519,9 @@ th {
   .panel-head,
   .dossier-head,
   .range-header,
-  .benchmark-header {
+  .benchmark-header,
+  .decision-brief-bar,
+  .recommendation-list-item {
     flex-direction: column;
     align-items: start;
   }
@@ -1289,5 +1533,9 @@ th {
 
   .dossier-score {
     width: 100%;
+  }
+
+  .appendix-row {
+    grid-template-columns: 1fr;
   }
 }

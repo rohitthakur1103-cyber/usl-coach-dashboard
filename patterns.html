@@ -2,110 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta http-equiv="refresh" content="0; url=./report.html">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Patterns</title>
-    <link rel="stylesheet" href="./assets/styles.css">
   </head>
-  <body data-page="patterns">
-    <div class="page-shell">
-      <nav class="site-nav panel">
-        <a class="nav-link" href="./index.html">1. Diagnostic</a>
-        <a class="nav-link is-active" href="./patterns.html">2. Patterns</a>
-        <a class="nav-link" href="./coach-board.html">3. Coach Board</a>
-        <a class="nav-link" href="./search-compare.html">4. Search + Compare</a>
-      </nav>
-
-      <header class="hero panel hero-compact">
-        <div class="hero-copy">
-          <p class="eyebrow">Step 2 of 4</p>
-          <h1>Patterns</h1>
-          <p class="hero-text">
-            This page translates the saved executive brief into measurable signals from the dataset so leadership can see
-            what backgrounds, experiences, and context markers actually line up with better outcomes.
-          </p>
-        </div>
-        <div class="hero-note">
-          <div class="meta-stack">
-            <div class="meta-row"><span>Source</span><strong id="sourceFile">-</strong></div>
-            <div class="meta-row"><span>Updated</span><strong id="sourceUpdated">-</strong></div>
-            <div class="meta-row"><span>Coverage</span><strong id="datasetSummary">-</strong></div>
-          </div>
-        </div>
-      </header>
-
-      <section class="brief-grid">
-        <article class="panel brief-card">
-          <p class="eyebrow">Active brief</p>
-          <h2>What leadership asked for</h2>
-          <div id="briefSummary" class="brief-summary"></div>
-        </article>
-        <article class="panel brief-card">
-          <p class="eyebrow">Pattern translation</p>
-          <h2>What the data says matters</h2>
-          <div id="briefPatterns" class="brief-summary"></div>
-        </article>
-        <article class="panel brief-card">
-          <p class="eyebrow">How to read this page</p>
-          <h2>Use the patterns before the board</h2>
-          <div id="briefGuide" class="brief-summary"></div>
-        </article>
-      </section>
-
-      <section class="control-bar panel">
-        <div class="control-topline">
-          <label class="search-field">
-            <span>Coach search</span>
-            <input id="searchInput" type="search" placeholder="Search coach, club, notes, or league">
-          </label>
-        </div>
-        <div class="filter-grid filter-grid-tight">
-          <div class="filter-block"><p class="filter-label">League</p><div class="chip-row" id="leagueFilters"></div></div>
-          <div class="filter-block"><p class="filter-label">Coach status</p><div class="chip-row" id="statusFilters"></div></div>
-          <div class="filter-block filter-block-wide">
-            <div class="range-header"><p class="filter-label">Minimum matches</p><strong id="minMatchesValue">0 matches</strong></div>
-            <input id="minMatchesRange" type="range" min="0" max="60" step="5" value="0">
-          </div>
-        </div>
-        <div class="weight-block" id="weightSection">
-          <div class="weight-copy"><p class="filter-label">Decision weighting</p><p id="weightCopy"></p></div>
-          <div class="weight-grid">
-            <label class="weight-control"><span>Results</span><input id="weightPerformance" type="range" min="0" max="70" step="5" value="35"><strong id="weightPerformanceValue">35</strong></label>
-            <label class="weight-control"><span>Experience</span><input id="weightLeadership" type="range" min="0" max="70" step="5" value="25"><strong id="weightLeadershipValue">25</strong></label>
-            <label class="weight-control"><span>Stability</span><input id="weightStability" type="range" min="0" max="70" step="5" value="25"><strong id="weightStabilityValue">25</strong></label>
-            <label class="weight-control"><span>Pattern fit</span><input id="weightPattern" type="range" min="0" max="70" step="5" value="15"><strong id="weightPatternValue">15</strong></label>
-          </div>
-        </div>
-      </section>
-
-      <section class="kpi-grid" id="kpiGrid"></section>
-      <section class="insight-grid" id="insightGrid"></section>
-      <section class="analysis-grid analysis-grid-wide" id="mainAnalysisSection">
-        <div class="panel benchmark-panel">
-          <div class="panel-head"><div><p class="eyebrow">Success patterns</p><h2>Pattern evidence</h2></div><p class="panel-caption" id="patternCaption"></p></div>
-          <div id="benchmarkList" class="benchmark-list"></div>
-        </div>
-        <div class="panel chart-panel">
-          <div class="panel-head"><div><p class="eyebrow">Coach examples</p><h2 id="coachPoolTitle">Coach pool</h2></div><p class="panel-caption" id="coachPoolCaption"></p></div>
-          <div id="coachCards" class="coach-card-grid"></div>
-        </div>
-      </section>
-      <section class="detail-grid detail-grid-wide" id="detailSection">
-        <aside class="panel dossier-panel" id="dossierPanel"></aside>
-        <div class="panel table-panel">
-          <div class="panel-head"><div><p class="eyebrow">Evidence board</p><h2 id="tableTitle">Pattern evidence board</h2></div><p id="tableCaption" class="panel-caption"></p></div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Coach</th><th>Club</th><th id="decisionColumnHeader">Evidence role</th><th>Win %</th><th>Tenure</th><th>Pattern fit</th><th>Score</th></tr></thead>
-              <tbody id="shortlistBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-    </div>
-    <script>window.PAGE_MODE = "patterns";</script>
-    <script defer src="./assets/config.js"></script>
-    <script defer src="./assets/api.js"></script>
-    <script defer src="./data/coach_insights.js"></script>
-    <script defer src="./assets/app.js"></script>
+  <body>
+    <script>window.location.replace("./report.html");</script>
+    <p>Redirecting to <a href="./report.html">Detailed Report</a>.</p>
   </body>
 </html>

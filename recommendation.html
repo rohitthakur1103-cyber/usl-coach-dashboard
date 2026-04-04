@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Recommendation</title>
+    <link rel="stylesheet" href="./assets/styles.css">
+  </head>
+  <body data-page="recommendation">
+    <div class="page-shell">
+      <nav class="site-nav panel">
+        <a class="nav-link" href="./index.html">1. Brief</a>
+        <a class="nav-link is-active" href="./recommendation.html">2. Recommendation</a>
+        <a class="nav-link" href="./report.html">3. Detailed Report</a>
+        <a class="nav-link" href="./search-compare.html">4. Advanced Tools</a>
+      </nav>
+
+      <header class="hero panel hero-compact">
+        <div class="hero-copy">
+          <p class="eyebrow">Step 2 of 4</p>
+          <h1>Recommendation</h1>
+          <p class="hero-text">
+            This page should answer the executive question quickly: what should we do, who is the best fit, and why is that
+            recommendation defensible?
+          </p>
+        </div>
+        <div class="hero-note">
+          <div class="meta-stack">
+            <div class="meta-row"><span>Source</span><strong id="sourceFile">-</strong></div>
+            <div class="meta-row"><span>Updated</span><strong id="sourceUpdated">-</strong></div>
+            <div class="meta-row"><span>Coverage</span><strong id="datasetSummary">-</strong></div>
+          </div>
+        </div>
+      </header>
+
+      <section class="panel decision-brief-bar">
+        <div>
+          <p class="eyebrow">Active brief</p>
+          <div id="briefSummary" class="brief-summary"></div>
+        </div>
+        <div class="decision-brief-actions">
+          <a class="primary-button" href="./report.html">Open detailed report</a>
+          <a class="secondary-button" href="./search-compare.html">Open advanced tools</a>
+        </div>
+      </section>
+
+      <section class="decision-sheet panel">
+        <div class="decision-sheet-main">
+          <p class="eyebrow">Recommended action</p>
+          <div id="decisionHeadline" class="decision-headline-block"></div>
+          <div id="decisionReasonList" class="decision-list"></div>
+        </div>
+        <aside class="decision-sheet-side">
+          <div id="decisionConfidence" class="decision-side-block"></div>
+          <div id="decisionCaveats" class="decision-side-block"></div>
+        </aside>
+      </section>
+
+      <section class="decision-grid">
+        <article class="panel decision-panel">
+          <p class="eyebrow">Best-fit coach</p>
+          <div id="recommendationPrimary" class="decision-panel-body"></div>
+        </article>
+        <article class="panel decision-panel">
+          <p class="eyebrow">Closest alternatives</p>
+          <div id="recommendationAlternatives" class="decision-panel-body"></div>
+        </article>
+      </section>
+
+      <section class="panel decision-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Supporting evidence</p>
+            <h2>Why this recommendation rises above the rest</h2>
+          </div>
+          <p class="panel-caption">These are the few signals an executive should understand before opening the full report.</p>
+        </div>
+        <div id="recommendationEvidence" class="decision-evidence"></div>
+      </section>
+    </div>
+    <script>window.PAGE_MODE = "recommendation";</script>
+    <script defer src="./assets/config.js"></script>
+    <script defer src="./assets/api.js"></script>
+    <script defer src="./data/coach_insights.js"></script>
+    <script defer src="./assets/app.js"></script>
+  </body>
+</html>

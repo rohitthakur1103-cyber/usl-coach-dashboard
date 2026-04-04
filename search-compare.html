@@ -3,25 +3,25 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Search and Compare</title>
+    <title>Advanced Tools</title>
     <link rel="stylesheet" href="./assets/styles.css">
   </head>
   <body data-page="finder">
     <div class="page-shell">
       <nav class="site-nav panel">
-        <a class="nav-link" href="./index.html">1. Diagnostic</a>
-        <a class="nav-link" href="./patterns.html">2. Patterns</a>
-        <a class="nav-link" href="./coach-board.html">3. Coach Board</a>
-        <a class="nav-link is-active" href="./search-compare.html">4. Search + Compare</a>
+        <a class="nav-link" href="./index.html">1. Brief</a>
+        <a class="nav-link" href="./recommendation.html">2. Recommendation</a>
+        <a class="nav-link" href="./report.html">3. Detailed Report</a>
+        <a class="nav-link is-active" href="./search-compare.html">4. Advanced Tools</a>
       </nav>
 
       <header class="hero panel hero-compact">
         <div class="hero-copy">
           <p class="eyebrow">Step 4 of 4</p>
-          <h1>Search and Compare</h1>
+          <h1>Advanced Tools</h1>
           <p class="hero-text">
-            Use the saved brief or a custom natural-language prompt to narrow the field, then compare two coaches side by
-            side and see who has the stronger overall executive case.
+            Use these only after the primary recommendation is clear. This is where you narrow the field with a custom
+            prompt, compare two finalists, and save a sharper follow-up report.
           </p>
         </div>
         <div class="hero-note">
@@ -40,13 +40,13 @@
           <div id="briefSummary" class="brief-summary"></div>
         </article>
         <article class="panel brief-card">
-          <p class="eyebrow">How search is guided</p>
-          <h2>Prompt and brief logic</h2>
+          <p class="eyebrow">What these tools are for</p>
+          <h2>Pressure-test the recommendation</h2>
           <div id="briefPatterns" class="brief-summary"></div>
         </article>
         <article class="panel brief-card">
           <p class="eyebrow">How to use this page</p>
-          <h2>Targeted evaluation</h2>
+          <h2>Advanced workflow</h2>
           <div id="briefGuide" class="brief-summary"></div>
         </article>
       </section>
@@ -58,7 +58,7 @@
             <button class="toggle-button" data-mode="compare" type="button">Compare Coaches</button>
           </div>
           <label class="search-field">
-            <span>Coach search</span>
+            <span>Optional local filter</span>
             <input id="searchInput" type="search" placeholder="Search coach, club, notes, or league">
           </label>
         </div>
@@ -83,7 +83,7 @@
 
       <section class="decision-tools" id="decisionTools">
         <section class="finder-section panel" id="finderSection">
-          <div class="panel-head"><div><p class="eyebrow">Natural-language coach finder</p><h2>Describe the need</h2></div><p class="panel-caption">Use the saved brief as a starting point or write a more specific prompt for the current situation.</p></div>
+          <div class="panel-head"><div><p class="eyebrow">Natural-language coach finder</p><h2>Search for a narrower situation</h2></div><p class="panel-caption">Use this when the main recommendation is directionally right but leadership wants a tighter shortlist.</p></div>
           <div class="finder-grid finder-grid-compact">
             <label class="finder-prompt"><span>Executive prompt</span><textarea id="finderPrompt" rows="3" placeholder="Describe the situation, desired experience, and risk profile."></textarea></label>
             <div class="finder-actions"><button id="useBriefButton" class="secondary-button" type="button">Use saved brief</button><button id="runFinderButton" class="primary-button" type="button">Find coaches</button><button id="resetFinderButton" class="secondary-button" type="button">Clear</button></div>
@@ -96,7 +96,7 @@
         </section>
 
         <section class="compare-section panel" id="compareSection">
-          <div class="panel-head"><div><p class="eyebrow">Coach comparison</p><h2>Compare two coaches</h2></div><p class="panel-caption">Produce a clear executive case for who looks better and why in the context of the saved brief.</p></div>
+          <div class="panel-head"><div><p class="eyebrow">Coach comparison</p><h2>Compare two finalists</h2></div><p class="panel-caption">Use this when the executive group wants a direct side-by-side choice after the main recommendation.</p></div>
           <div class="compare-grid">
             <label class="compare-control"><span>Coach A</span><select id="compareCoachA"></select></label>
             <label class="compare-control"><span>Coach B</span><select id="compareCoachB"></select></label>
